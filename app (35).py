@@ -208,7 +208,7 @@ st.divider()
 # ==============================================================================
 # NAVIGATION DROPDOWNS (PERSPECTIVE SELECTOR & TEAM NAVIGATOR)
 # ==============================================================================
-nav_c1, nav_c2 = st.columns(2)
+nav_c1 = st.columns(1)
 
 with nav_c1:
     perspective_choice = st.selectbox(
@@ -220,11 +220,7 @@ with nav_c1:
         ]
     )
 
-with nav_c2:
-    div_filter = st.selectbox(
-        "🏟️ Filter or Jump to Any MLB Team (30 Clubs):",
-        ["All 30 Teams"] + sorted(list({v["div"] for v in MLB_TEAMS.values()}))
-    )
+
 
 # ==============================================================================
 # SECTION 1: BARGAINING PERSPECTIVES (MLBPA VS. OWNERSHIP)
@@ -287,6 +283,14 @@ else:
 # ==============================================================================
 st.divider()
 st.header("2️⃣ MLB Team-by-Team Lockout Navigator")
+
+nav_c2 = st.columns(1)
+
+with nav_c2:
+    div_filter = st.selectbox(
+        "🏟️ Filter or Jump to Any MLB Team (30 Clubs):",
+        ["All 30 Teams"] + sorted(list({v["div"] for v in MLB_TEAMS.values()}))
+    )
 
 filtered_teams = [
     t for t, info in sorted(MLB_TEAMS.items())
