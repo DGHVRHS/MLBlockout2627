@@ -208,7 +208,7 @@ st.divider()
 # ==============================================================================
 # NAVIGATION DROPDOWNS (PERSPECTIVE SELECTOR & TEAM NAVIGATOR)
 # ==============================================================================
-nav_c1 = st.columns(1)
+nav_c1 = st.columns(2)
 
 with nav_c1:
     perspective_choice = st.selectbox(
