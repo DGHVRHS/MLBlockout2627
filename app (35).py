@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -18,7 +19,7 @@ LOCKOUT_START_UTC = datetime(2026, 12, 2, 5, 1, 0, tzinfo=timezone.utc)
 # ==============================================================================
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_hourly_lockout_news():
-    """Fetches hourly MLB lockout news via Google News RSS & MLB Trade Rumors RSS."""
+    """Fetches hourly MLB lockout news via Google News RSS."""
     feeds = [
         ("MLB Lockout Headlines", "https://news.google.com/rss/search?q=MLB+lockout+CBA+2026&hl=en-US&gl=US&ceid=US:en"),
         ("MLBPA & Negotiations", "https://news.google.com/rss/search?q=MLBPA+Bruce+Meyer+Rob+Manfred+lockout&hl=en-US&gl=US&ceid=US:en"),
@@ -80,7 +81,7 @@ def fetch_prediction_markets():
                             prob = None
                         if prob is not None:
                             live_contracts.append({
-                                "Platform": "Polymarket (Official MLB Partner)",
+                                "Platform": "Polymarket",
                                 "Contract": q,
                                 "Implied Probability (%)": prob,
                                 "Volume ($)": f"${float(m.get('volume', 0)):,.0f}"
@@ -102,7 +103,7 @@ def fetch_prediction_markets():
                 if any(k in title.lower() for k in ["mlb", "lockout", "cba", "baseball"]):
                     ticker = ev.get("event_ticker", "")
                     m_resp = requests.get(
-                        f"https://api.elections.kalshi.com/trade-api/v2/markets",
+                        "https://api.elections.kalshi.com/trade-api/v2/markets",
                         params={"event_ticker": ticker},
                         headers=headers,
                         timeout=6
@@ -119,11 +120,10 @@ def fetch_prediction_markets():
     except Exception:
         pass
 
-    # Baseline market consensus snapshot (used if live API returns no open tagged contracts yet)
     baseline_df = pd.DataFrame([
         {"Milestone / Duration Bracket": "Resolved before Jan 15, 2027 (< 45 days)", "Implied Odds (%)": 14.0, "Market Sentiment": "Low — Sides remain far apart on salary cap"},
         {"Milestone / Duration Bracket": "Resolved before Spring Training Report (Feb 15, 2027 / ~75 days)", "Implied Odds (%)": 38.0, "Market Sentiment": "Moderate — Precedent of 2021–22 99-day lockout"},
-        {"Milestone / Duration Bracket": "Full 2027 Opening Day Played On Time (Late March 2027)", "Implied Odds (%)": 64.0, "Market Sentiment": "Favored — Both sides want to avoid lost regular-season games"},
+        {"Milestone / Duration Bracket": "Full 2027 Opening Day Played On Time (March 24, 2027)", "Implied Odds (%)": 64.0, "Market Sentiment": "Favored — Both sides want to avoid lost regular-season games"},
         {"Milestone / Duration Bracket": "Lockout Exceeds 99 Days (Surpasses 2021–22 Stoppage)", "Implied Odds (%)": 52.0, "Market Sentiment": "Toss-up — Hard salary cap demand creates steeper hurdle"},
         {"Milestone / Duration Bracket": "Regular-Season Games Canceled in 2027", "Implied Odds (%)": 36.0, "Market Sentiment": "Elevated risk compared to 2022"},
     ])
@@ -139,37 +139,37 @@ MLB_TEAMS = {
     # AL EAST
     "Baltimore Orioles": {"div": "AL East", "payroll_2026": "$148M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Would be required to raise payroll under MLB's $180.2M floor proposal; young core on 40-man barred from club facilities."},
     "Boston Red Sox": {"div": "AL East", "payroll_2026": "$218M", "cap_status": "Between Floor & Cap", "impact": "Fits comfortably inside proposed $180.2M–$258.2M band; offseason trade/free-agent additions frozen."},
-    "New York Yankees": {"div": "AL East", "payroll_2026": "$340M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Front-office leadership supports a cap-and-floor system; would face steep luxury-tax penalties or payroll trimming by 2028."},
-    "Tampa Bay Rays": {"div": "AL East", "payroll_2026": "$98M", "cap_status": "Well Below $180.2M Floor", "impact": "Reached 2026 World Series on a low payroll (cited by MLBPA as proof a cap isn't needed); would have to nearly double payroll under MLB's floor."},
-    "Toronto Blue Jays": {"div": "AL East", "payroll_2026": "$242M", "cap_status": "Near Proposed $258.2M Cap", "impact": "Right below the $258.2M ceiling; Bo Bichette ($42.0M in 2027) and veteran core frozen from team rehab/facilities."},
+    "New York Yankees": {"div": "AL East", "payroll_2026": "$340.2M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Front-office leadership supports a cap-and-floor system; would face steep luxury-tax penalties or payroll trimming by 2028."},
+    "Tampa Bay Rays": {"div": "AL East", "payroll_2026": "$98M", "cap_status": "Well Below $180.2M Floor", "impact": "2026 World Series runner-up on a sub-$100M payroll (cited by MLBPA as proof a cap isn't needed); would have to nearly double payroll under MLB's floor."},
+    "Toronto Blue Jays": {"div": "AL East", "payroll_2026": "$260M+", "cap_status": "Over Proposed $258.2M Cap", "impact": "Added over $200M in free-agent deals right before the Dec 2 freeze; sits above the proposed $258.2M cap."},
     # AL CENTRAL
     "Chicago White Sox": {"div": "AL Central", "payroll_2026": "$88M", "cap_status": "Well Below $180.2M Floor", "impact": "Among lowest-spending clubs; MLBPA argues revenue-sharing recipients should spend more now without needing a cap."},
-    "Cleveland Guardians": {"div": "AL Central", "payroll_2026": "$91M", "cap_status": "Well Below $180.2M Floor", "impact": "Reached 2026 ALCS at $91M; a $180.2M floor would force an ~$89M payroll jump paired with higher national media sharing."},
+    "Cleveland Guardians": {"div": "AL Central", "payroll_2026": "$91M", "cap_status": "Well Below $180.2M Floor", "impact": "A $180.2M floor would force an ~$89M payroll jump paired with MLB's proposed equal national media revenue sharing."},
     "Detroit Tigers": {"div": "AL Central", "payroll_2026": "$132M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Emerging roster protected ahead of Rule 5 draft; 40-man prospects cannot communicate with coaches during stoppage."},
     "Kansas City Royals": {"div": "AL Central", "payroll_2026": "$138M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Small-market club backing ownership's competitive-balance push; offseason bullpen/outfield additions on hold."},
     "Minnesota Twins": {"div": "AL Central", "payroll_2026": "$145M", "cap_status": "Below Proposed $180.2M Floor", "impact": "RSN revenue uncertainty makes MLB's equal national media revenue-sharing proposal a major priority."},
     # AL WEST
     "Athletics": {"div": "AL West", "payroll_2026": "$86M", "cap_status": "Well Below $180.2M Floor", "impact": "Transitional stadium revenue dynamics make a hard floor contingent on MLB's equal media-revenue pool."},
-    "Houston Astros": {"div": "AL West", "payroll_2026": "$246M", "cap_status": "Near Proposed $258.2M Cap", "impact": "Framber Valdez ($42.8M in 2027) and veteran roster locked out of Spring Training complex until new CBA."},
+    "Houston Astros": {"div": "AL West", "payroll_2026": "$246M", "cap_status": "Near Proposed $258.2M Cap", "impact": "Framber Valdez and veteran roster locked out of Spring Training complex until a new CBA is ratified."},
     "Los Angeles Angels": {"div": "AL West", "payroll_2026": "$192M", "cap_status": "Between Floor & Cap", "impact": "Sits inside the $180.2M–$258.2M corridor; coaching staff barred from offseason player check-ins."},
     "Seattle Mariners": {"div": "AL West", "payroll_2026": "$168M", "cap_status": "Slightly Below $180.2M Floor", "impact": "Close to the proposed $180.2M floor; pitch-development work with 40-man arms paused."},
     "Texas Rangers": {"div": "AL West", "payroll_2026": "$234M", "cap_status": "Between Floor & Cap", "impact": "Fits under the $258.2M cap; injury rehab plans for 40-man pitchers must run independently of club trainers."},
     # NL EAST
-    "Atlanta Braves": {"div": "NL East", "payroll_2026": "$248M", "cap_status": "Near Proposed $258.2M Cap", "impact": "Long-term core contracts sit just under the proposed $258.2M threshold; international/minor league non-40-man work continues."},
-    "Miami Marlins": {"div": "NL East", "payroll_2026": "$84M", "cap_status": "Lowest in MLB (Below Floor)", "impact": "MLB's lowest 2026 tax payroll ($84.4M); would require a +$95.8M increase to reach MLB's $180.2M floor."},
-    "New York Mets": {"div": "NL East", "payroll_2026": "$358M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Paid over $100M in 2026 luxury tax; Juan Soto ($57.5M in 2027) headlines roster affected by a hard cap."},
-    "Philadelphia Phillies": {"div": "NL East", "payroll_2026": "$272M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Zack Wheeler ($42.0M in 2027) and veteran core push payroll ~$14M above the proposed 2028 ceiling."},
+    "Atlanta Braves": {"div": "NL East", "payroll_2026": "$262M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Long-term core contracts sit slightly above the proposed $258.2M threshold; non-40-man minor-league work continues."},
+    "Miami Marlins": {"div": "NL East", "payroll_2026": "$84.4M", "cap_status": "Lowest in MLB (Below Floor)", "impact": "MLB's lowest 2026 tax payroll ($84.4M); would require a +$95.8M increase to reach MLB's $180.2M floor."},
+    "New York Mets": {"div": "NL East", "payroll_2026": "$357.9M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Paid ~$100.7M in 2026 luxury tax; Juan Soto and newly signed Tarik Skubal headline a roster ~$100M over the proposed 2028 cap."},
+    "Philadelphia Phillies": {"div": "NL East", "payroll_2026": "$272M", "cap_status": "Over Proposed $258.2M Cap", "impact": "Zack Wheeler and veteran core push payroll ~$14M above the proposed 2028 ceiling."},
     "Washington Nationals": {"div": "NL East", "payroll_2026": "$118M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Young 40-man core barred from team facilities; would gain spending mandate under a $180.2M floor."},
     # NL CENTRAL
-    "Chicago Cubs": {"div": "NL Central", "payroll_2026": "$226M", "cap_status": "Between Floor & Cap", "impact": "Comfortable cap room under $258.2M; major-league free-agent pursuits frozen since Dec 1 at 11:59 PM ET."},
+    "Chicago Cubs": {"div": "NL Central", "payroll_2026": "$226M", "cap_status": "Between Floor & Cap", "impact": "Comfortable cap room under $258.2M; major-league free-agent pursuits frozen since Dec 2 at 12:01 AM ET."},
     "Cincinnati Reds": {"div": "NL Central", "payroll_2026": "$124M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Small-market roster heavily reliant on young 40-man talent unable to use Goodyear complex."},
-    "Milwaukee Brewers": {"div": "NL Central", "payroll_2026": "$136M", "cap_status": "Below Proposed $180.2M Floor", "impact": "2026 World Series participant; MLBPA points to Milwaukee's success as evidence against a salary cap."},
+    "Milwaukee Brewers": {"div": "NL Central", "payroll_2026": "$136M", "cap_status": "Below Proposed $180.2M Floor", "impact": "2026 World Series champions; cited by both sides—MLBPA says Milwaukee proves a cap isn't needed, while MLB says a floor keeps small markets competitive."},
     "Pittsburgh Pirates": {"div": "NL Central", "payroll_2026": "$102M", "cap_status": "Well Below $180.2M Floor", "impact": "Would need ~$78M in added payroll under MLB's $180.2M floor + equal media-revenue sharing."},
     "St. Louis Cardinals": {"div": "NL Central", "payroll_2026": "$115M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Rebuilding payroll ranks in bottom tier; 40-man roster transactions and trades completely frozen."},
     # NL WEST
     "Arizona Diamondbacks": {"div": "NL West", "payroll_2026": "$188M", "cap_status": "Between Floor & Cap", "impact": "Already aligned inside the $180.2M–$258.2M band; offseason roster tweaks halted."},
     "Colorado Rockies": {"div": "NL West", "payroll_2026": "$134M", "cap_status": "Below Proposed $180.2M Floor", "impact": "Small/mid-market club impacted by RSN shifts; benefits from equalized national media revenue."},
-    "Los Angeles Dodgers": {"div": "NL West", "payroll_2026": "$395M+", "cap_status": "Highest in MLB (Over Cap)", "impact": "Shohei Ohtani ($70.0M in 2027) and Kyle Tucker ($55.0M in 2027); owners cite Dodgers' tax bill ($183M+) in pushing a hard cap."},
+    "Los Angeles Dodgers": {"div": "NL West", "payroll_2026": "$395M+", "cap_status": "Highest in MLB (Over Cap)", "impact": "Shohei Ohtani ($70.0M in 2027) and Kyle Tucker ($55.0M in 2027); owners cite Dodgers' $183.4M tax bill in pushing a hard cap."},
     "San Diego Padres": {"div": "NL West", "payroll_2026": "$229M", "cap_status": "Between Floor & Cap", "impact": "Under the $258.2M ceiling; offseason pitching depth additions paused until ratification."},
     "San Francisco Giants": {"div": "NL West", "payroll_2026": "$214M", "cap_status": "Between Floor & Cap", "impact": "Sits neatly between $180.2M and $258.2M; major-league Rule 5 draft phase suspended."},
 }
@@ -201,70 +201,58 @@ m1, m2, m3, m4 = st.columns(4)
 m1.metric("Lockout Duration", f"Day {days_elapsed + 1}", f"{days_elapsed}d {hours_elapsed}h elapsed")
 m2.metric("MLB Cap / Floor Offer", "$258.2M / $180.2M", "Proposed for 2028")
 m3.metric("2021–22 Lockout Benchmark", "99 Days", "Ended Mar 10, 2022 (0 games lost)")
-m4.metric("2027 Opening Day Odds", "64% On-Time", "Prediction market consensus")
+m4.metric("2027 Opening Day Target", "March 24, 2027", "64% Market Odds On-Time")
 
 st.divider()
-
-# ==============================================================================
-# NAVIGATION DROPDOWNS (PERSPECTIVE SELECTOR & TEAM NAVIGATOR)
-# ==============================================================================
-nav_c1, nav_c2 = st.columns(2)
-
-with nav_c1:
-    perspective_choice = st.selectbox(
-        "🏛️ Select Bargaining Perspective:",
-        [
-            "Side-by-Side Comparison (MLBPA vs. Ownership)",
-            "MLBPA Perspective (Players Association — Bruce Meyer)",
-            "MLB Ownership Perspective (Commissioner Rob Manfred)"
-        ]
-    )
-
-with nav_c2:
-    div_filter = st.selectbox(
-        "🏟️ Filter or Jump to Any MLB Team (30 Clubs):",
-        ["All 30 Teams"] + sorted(list({v["div"] for v in MLB_TEAMS.values()}))
-    )
 
 # ==============================================================================
 # SECTION 1: BARGAINING PERSPECTIVES (MLBPA VS. OWNERSHIP)
 # ==============================================================================
 st.header("1️⃣ Bargaining Table: MLBPA vs. MLB Ownership")
 
+perspective_choice = st.selectbox(
+    "🏛️ Select Bargaining Perspective:",
+    [
+        "Side-by-Side Comparison (MLBPA vs. Ownership)",
+        "MLBPA Perspective (Players Association — Bruce Meyer)",
+        "MLB Ownership Perspective (Commissioner Rob Manfred)"
+    ]
+)
+
 if perspective_choice == "MLBPA Perspective (Players Association — Bruce Meyer)":
     with st.container(border=True):
         st.subheader("🧢 MLBPA Stance (Interim Executive Director: Bruce Meyer)")
-        st.error("**Core Position:** Categorically rejects any hard salary cap, calling the lockout an unnecessary shutdown of a thriving industry.")
+        st.error("**Core Position:** Categorically rejects any hard salary cap, calling the owners' cap push a 'nuclear bomb' and an unnecessary shutdown of a thriving sport.")
         st.markdown(
-            "- **Competitive Balance Counterargument:** Points out that small-market clubs like the **Milwaukee Brewers ($136M payroll)** and **Tampa Bay Rays ($98M payroll)** reached the **2026 World Series** without a salary cap.\n"
-            "- **Revenue Sharing Accountability:** Demands stricter enforcement forcing low-payroll clubs to invest revenue-sharing money into major-league rosters rather than pocketing profits.\n"
+            "- **Competitive Balance Counterargument:** Points out that the small-market **Milwaukee Brewers ($136M payroll)** won the **2026 World Series** over the **Tampa Bay Rays ($98M payroll)** without a salary cap.\n"
+            "- **Revenue Sharing Accountability:** Demands stricter penalties forcing low-payroll clubs to spend revenue-sharing funds on major-league payrolls.\n"
             "- **Core Player Priorities:**\n"
             "  - Significantly higher **minimum salaries** and higher **Competitive Balance Tax (luxury tax) thresholds**.\n"
             "  - Stronger protections against **service-time manipulation** and **earlier access to free agency**.\n"
-            "  - Agreed in principle to equal sharing of national MLB media revenues across all 30 clubs, but refuses to tie it to a salary cap."
+            "  - Agreed in principle to equal sharing of national MLB media revenues across all 30 clubs, but refuses to tie it to a salary cap.\n"
+            "- **Legal Front:** Called MLB's preemptive federal lawsuit (seeking to block union decertification and antitrust claims) 'completely frivolous.'"
         )
 
 elif perspective_choice == "MLB Ownership Perspective (Commissioner Rob Manfred)":
     with st.container(border=True):
         st.subheader("🏢 MLB Ownership Stance (Commissioner: Rob Manfred)")
-        st.warning("**Core Position:** Will not agree to a new CBA without a hard salary cap-and-floor system paired with a 50/50 revenue split.")
+        st.warning("**Core Position:** Will not ratify a new CBA without a hard salary cap-and-floor system paired with a 50/50 revenue split.")
         st.markdown(
             "- **Latest Cap & Floor Proposal (Phased in for 2028):**\n"
             "  - **Hard Salary Cap:** **$258.2 million** (up from MLB's initial $245.3M offer).\n"
             "  - **Mandatory Payroll Floor:** **$180.2 million** (up from initial $171.2M offer).\n"
             "  - **50/50 Revenue Split** between players and owners.\n"
-            "- **Disparity Argument:** Notes that in 2026, the Dodgers and Mets paid more in luxury taxes alone than the Guardians and Marlins paid their entire rosters, worsened by Regional Sports Network (RSN) collapses.\n"
-            "- **Additional League Proposals:**\n"
-            "  - **154-game regular season** with a built-in weekly off day.\n"
-            "  - **Best-of-7 Division Series** starting in 2029.\n"
-            "  - **Playoff Opponent Selection:** Higher-seeded Wild Card and Division Series clubs pick their opponents starting in 2027."
+            "- **Disparity Argument:** Notes a **$451M payroll gap** between top and bottom clubs, and points out that the Dodgers and Mets paid more in 2026 luxury taxes alone than the Guardians and Marlins paid their entire rosters.\n"
+            "- **Player Compensation & Schedule Proposals:**\n"
+            "  - Raise minimum salary to **$1 million**, boost the pre-arbitration bonus pool by **30%**, and add a **5% signing bonus** for arbitration settlements.\n"
+            "  - **154-game regular season** with a built-in weekly off day, **best-of-7 Division Series** (2029), and higher seeds picking playoff opponents (2027)."
         )
 
 else:
     p_col1, p_col2 = st.columns(2)
     with p_col1:
         with st.container(border=True):
-            st.subheader("🧢 MLBPA (Players)")
+            st.subheader("🧢 MLBPA (Players — Bruce Meyer)")
             st.markdown(
                 "- **Salary Cap:** Hard NO — will not accept a cap under any formula.\n"
                 "- **Payroll Disparities:** Wants harsher penalties on revenue-sharing recipients that refuse to spend.\n"
@@ -274,29 +262,39 @@ else:
             )
     with p_col2:
         with st.container(border=True):
-            st.subheader("🏢 MLB Ownership (30 Clubs)")
+            st.subheader("🏢 MLB Ownership (Commissioner Rob Manfred)")
             st.markdown(
                 "- **Salary Cap & Floor:** **$258.2M cap / $180.2M floor** starting in 2028 + **50/50 revenue split**.\n"
-                "- **Payroll Disparities:** Cites gap between $350M+ big-market payrolls and sub-$100M RSN-hit clubs.\n"
-                "- **Schedule & Playoffs:** 154-game schedule (weekly off day), best-of-7 LDS (2029), higher seeds pick opponents (2027).\n"
-                "- **Immediate Freeze:** All 40-man signings, trades, facility access, and major-league Rule 5 draft frozen."
+                "- **Payroll Disparities:** Cites $451M payroll gap and Regional Sports Network (RSN) collapses.\n"
+                "- **Player Offers:** $1M minimum salary, +30% pre-arb bonus pool, 5% arb settlement bonus.\n"
+                "- **Schedule & Playoffs:** 154-game schedule (weekly off day), best-of-7 LDS (2029), higher seeds pick opponents (2027)."
             )
 
 # ==============================================================================
-# SECTION 2: 30-TEAM LOCKOUT IMPACT NAVIGATOR
+# SECTION 2: 30-TEAM LOCKOUT IMPACT NAVIGATOR (DIVISION FILTER + TEAM DROPDOWN)
 # ==============================================================================
 st.divider()
 st.header("2️⃣ MLB Team-by-Team Lockout Navigator")
+
+nav_t1, nav_t2 = st.columns(2)
+with nav_t1:
+    div_filter = st.selectbox(
+        "🗂️ Filter by Division:",
+        ["All 30 Teams"] + sorted(list({v["div"] for v in MLB_TEAMS.values()}))
+    )
 
 filtered_teams = [
     t for t, info in sorted(MLB_TEAMS.items())
     if div_filter == "All 30 Teams" or info["div"] == div_filter
 ]
 
+with nav_t2:
+    selected_team = st.selectbox("🏟️ Jump to Any MLB Team:", filtered_teams)
+
+t_info = MLB_TEAMS[selected_team]
+
 team_col1, team_col2 = st.columns([1, 1.6])
 with team_col1:
-    selected_team = st.selectbox("Select an MLB Franchise:", filtered_teams)
-    t_info = MLB_TEAMS[selected_team]
     st.metric("Division", t_info["div"])
     st.metric("2026 Tax Payroll (Approx.)", t_info["payroll_2026"])
     st.info(f"**Proposed 2028 Cap/Floor Status:** {t_info['cap_status']}")
@@ -370,7 +368,7 @@ with pm_c2:
     else:
         st.info(
             "**Market Context:** Prior to the Dec 2 lockout, Kalshi's *'New CBA agreement before Dec 2, 2026'* contract closed at **0% (No)** "
-            "as midnight passed without a deal. Traders are now pricing newly listed 2027 duration & Opening Day brackets across Polymarket and Kalshi."
+            "as midnight passed without a deal. Traders are now pricing 2027 duration & March 24 Opening Day brackets across Polymarket and Kalshi."
         )
         st.dataframe(
             baseline_markets[["Milestone / Duration Bracket", "Implied Odds (%)"]],
