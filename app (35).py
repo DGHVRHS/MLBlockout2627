@@ -203,7 +203,7 @@ def fetch_prediction_markets():
     baseline_df = pd.DataFrame([
         {"Milestone / Duration Bracket": "Resolved before Jan 15, 2027 (< 45 days)", "Implied Odds (%)": 14.0, "Market Sentiment": "Low — Sides remain far apart on salary cap"},
         {"Milestone / Duration Bracket": "Resolved before Spring Training Report (Feb 15, 2027 / ~75 days)", "Implied Odds (%)": 38.0, "Market Sentiment": "Moderate — Precedent of 2021–22 99-day lockout"},
-        {"Milestone / Duration Bracket": "Full 2027 Opening Day Played On Time (March 24, 2027)", "Implied Odds (%)": 64.0, "Market Sentiment": "Favored — Both sides want to avoid lost regular-season games"},
+        {"Milestone / Duration Bracket": "Full 2027 Opening Day Played On Time (March 24, 2027)", "Implied Odds (%)": 15.0, "Market Sentiment": "Underdog — Kalshi pricing points to likely delay into spring/summer"},
         {"Milestone / Duration Bracket": "Lockout Exceeds 99 Days (Surpasses 2021–22 Stoppage)", "Implied Odds (%)": 52.0, "Market Sentiment": "Toss-up — Hard salary cap demand creates steeper hurdle"},
         {"Milestone / Duration Bracket": "Regular-Season Games Canceled in 2027", "Implied Odds (%)": 36.0, "Market Sentiment": "Elevated risk compared to 2022"},
     ])
@@ -266,6 +266,32 @@ hours_elapsed = max(0, elapsed.seconds // 3600)
 news_items, news_timestamp = fetch_hourly_lockout_news()
 live_markets, baseline_markets, market_timestamp = fetch_prediction_markets()
 
+def get_opening_day_banner_odds(live_contracts: list, fallback_df: pd.DataFrame) -> tuple[str, str]:
+    """Extracts the best-matching on-time / early-start odds from hourly live contracts or fallback."""
+    kalshi_start_matches = [
+        c for c in live_contracts
+        if c.get("Platform") == "Kalshi"
+        and any(
+            k in c.get("Contract", "").lower()
+            for k in ("opening day", "mar 24", "march 24", "mar 25", "march 25", "apr 1", "april 1")
+        )
+    ]
+    if kalshi_start_matches:
+        top_prob = kalshi_start_matches[0]["Implied Probability (%)"]
+        return f"{top_prob:.0f}% Kalshi On-Time Odds", "Hourly Kalshi market feed"
+
+    on_time_row = fallback_df[
+        fallback_df["Milestone / Duration Bracket"].str.contains("Opening Day", case=False, na=False)
+    ]
+    if not on_time_row.empty:
+        fb_prob = float(on_time_row.iloc[0]["Implied Odds (%)"])
+        return f"{fb_prob:.0f}% Market Odds On-Time", "Fallback / baseline estimate"
+
+    return "Odds Unavailable", "Awaiting market data"
+
+
+opening_day_odds_label, opening_day_odds_sub = get_opening_day_banner_odds(live_markets, baseline_markets)
+
 top_c1, top_c2 = st.columns([3.2, 1])
 with top_c1:
     st.title("⚾ MLB Lockout Command Center (2026–27 CBA)")
@@ -281,7 +307,7 @@ m1, m2, m3, m4 = st.columns(4)
 m1.metric("Lockout Duration", f"Day {days_elapsed + 1}", f"{days_elapsed}d {hours_elapsed}h elapsed")
 m2.metric("MLB Cap / Floor Offer", "$258.2M / $180.2M", "Proposed for 2028")
 m3.metric("2021–22 Lockout Benchmark", "99 Days", "Ended Mar 10, 2022 (0 games lost)")
-m4.metric("2027 Opening Day Target", "March 24, 2027", "64% Market Odds On-Time")
+m4.metric("2027 Opening Day Target", "March 24, 2027", f"{opening_day_odds_label} ({opening_day_odds_sub})")
 
 st.divider()
 
