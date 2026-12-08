@@ -408,7 +408,7 @@ with st.expander("📋 View Full 30-Team Cap & Floor Impact Table"):
 # ==============================================================================
 st.divider()
 st.header("3️⃣ Prediction Markets: Lockout Length & 2027 Season Odds")
-st.caption(f"Synced hourly from Polymarket & Kalshi public endpoints • Last Market Check: **{market_timestamp}**")
+st.caption(f"Synced hourly from Kalshi public endpoints • Last Market Check: **{market_timestamp}**")
 
 kalshi_contracts = [c for c in live_markets if c.get("Platform") == "Kalshi"]
 season_start_contracts = [
