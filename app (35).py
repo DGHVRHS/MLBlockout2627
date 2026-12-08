@@ -52,70 +52,150 @@ def fetch_hourly_lockout_news():
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def _parse_kalshi_prob_pct(market: dict) -> float | None:
+    """Converts Kalshi dollar-string prices (0.0000-1.0000) or legacy cents (0-100) to %."""
+    for dollar_key in ("yes_bid_dollars", "last_price_dollars", "yes_ask_dollars"):
+        val = market.get(dollar_key)
+        if val is not None and val != "":
+            try:
+                prob = float(val) * 100.0
+                if 0.0 <= prob <= 100.0:
+                    return round(prob, 1)
+            except (TypeError, ValueError):
+                pass
+
+    for cent_key in ("yes_bid", "last_price", "yes_ask"):
+        val = market.get(cent_key)
+        if val is not None:
+            try:
+                prob = float(val)
+                if 0.0 <= prob <= 100.0:
+                    return round(prob, 1)
+            except (TypeError, ValueError):
+                pass
+
+    return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def fetch_prediction_markets():
-    """Queries Polymarket Gamma API and Kalshi public API hourly for MLB lockout/CBA markets."""
+    """Queries Kalshi and Polymarket public APIs hourly for MLB lockout & 2027 season-start odds."""
     live_contracts = []
     headers = {"User-Agent": "Mozilla/5.0"}
+    kalshi_bases = [
+        "https://api.elections.kalshi.com/trade-api/v2",
+        "https://external-api.kalshi.com/trade-api/v2",
+    ]
+    kalshi_keywords = ("mlb", "lockout", "cba", "baseball", "opening day", "2027 season", "games played")
 
-    # 1. Polymarket public search endpoint
+    # 1. Kalshi public markets/events (targeted MLB series + broader open events scan)
+    seen_tickers = set()
+    for base_url in kalshi_bases:
+        collected_from_base = False
+
+        # Targeted MLB series tickers first
+        for series_ticker in ("KXMLBOPENINGDAY", "KXMLBSEASONGAMES"):
+            try:
+                m_resp = requests.get(
+                    f"{base_url}/markets",
+                    params={"series_ticker": series_ticker, "status": "open", "limit": 100},
+                    headers=headers,
+                    timeout=8,
+                )
+                if m_resp.status_code == 200:
+                    for mk in m_resp.json().get("markets", []):
+                        ticker = mk.get("ticker", "")
+                        if ticker and ticker in seen_tickers:
+                            continue
+                        seen_tickers.add(ticker)
+                        prob = _parse_kalshi_prob_pct(mk)
+                        if prob is not None:
+                            vol_raw = mk.get("volume_fp", mk.get("volume", 0))
+                            vol_num = float(vol_raw or 0)
+                            live_contracts.append({
+                                "Platform": "Kalshi",
+                                "Contract": mk.get("title") or mk.get("subtitle") or ticker,
+                                "Implied Probability (%)": prob,
+                                "Volume": f"{vol_num:,.0f} contracts",
+                                "Ticker": ticker,
+                            })
+                            collected_from_base = True
+            except Exception:
+                continue
+
+        # Broader open events scan for any additional MLB lockout / season-start contracts
+        try:
+            ev_resp = requests.get(
+                f"{base_url}/events",
+                params={"status": "open", "limit": 100},
+                headers=headers,
+                timeout=8,
+            )
+            if ev_resp.status_code == 200:
+                for ev in ev_resp.json().get("events", []):
+                    ev_title = ev.get("title", "")
+                    ev_sub = ev.get("sub_title", "")
+                    if any(k in f"{ev_title} {ev_sub}".lower() for k in kalshi_keywords):
+                        event_ticker = ev.get("event_ticker", "")
+                        m_resp = requests.get(
+                            f"{base_url}/markets",
+                            params={"event_ticker": event_ticker, "limit": 100},
+                            headers=headers,
+                            timeout=6,
+                        )
+                        if m_resp.status_code == 200:
+                            for mk in m_resp.json().get("markets", []):
+                                ticker = mk.get("ticker", "")
+                                if ticker and ticker in seen_tickers:
+                                    continue
+                                seen_tickers.add(ticker)
+                                prob = _parse_kalshi_prob_pct(mk)
+                                if prob is not None:
+                                    vol_raw = mk.get("volume_fp", mk.get("volume", 0))
+                                    vol_num = float(vol_raw or 0)
+                                    live_contracts.append({
+                                        "Platform": "Kalshi",
+                                        "Contract": mk.get("title") or mk.get("subtitle") or ev_title,
+                                        "Implied Probability (%)": prob,
+                                        "Volume": f"{vol_num:,.0f} contracts",
+                                        "Ticker": ticker,
+                                    })
+                                    collected_from_base = True
+        except Exception:
+            pass
+
+        if collected_from_base:
+            break
+
+    # 2. Polymarket public events endpoint
     try:
         pm_resp = requests.get(
             "https://gamma-api.polymarket.com/events",
-            params={"closed": "false", "limit": 20, "tag_slug": "sports"},
+            params={"closed": "false", "limit": 50, "tag_slug": "sports"},
             headers=headers,
-            timeout=8
+            timeout=8,
         )
         if pm_resp.status_code == 200:
             for ev in pm_resp.json():
                 title = ev.get("title", "")
-                if any(k in title.lower() for k in ["mlb", "lockout", "cba", "baseball", "opening day"]):
+                if any(k in title.lower() for k in ("mlb", "lockout", "cba", "baseball", "opening day")):
                     for m in ev.get("markets", []):
                         q = m.get("question", title)
                         prices = m.get("outcomePrices", "[]")
+                        prob = None
                         if isinstance(prices, str):
                             nums = re.findall(r"0?\.\d+", prices)
-                            prob = round(float(nums[0]) * 100, 1) if nums else None
+                            if nums:
+                                prob = round(float(nums[0]) * 100, 1)
                         elif isinstance(prices, list) and prices:
                             prob = round(float(prices[0]) * 100, 1)
-                        else:
-                            prob = None
                         if prob is not None:
                             live_contracts.append({
                                 "Platform": "Polymarket",
                                 "Contract": q,
                                 "Implied Probability (%)": prob,
-                                "Volume ($)": f"${float(m.get('volume', 0)):,.0f}"
-                            })
-    except Exception:
-        pass
-
-    # 2. Kalshi public events endpoint
-    try:
-        kal_resp = requests.get(
-            "https://api.elections.kalshi.com/trade-api/v2/events",
-            params={"status": "open", "limit": 50},
-            headers=headers,
-            timeout=8
-        )
-        if kal_resp.status_code == 200:
-            for ev in kal_resp.json().get("events", []):
-                title = ev.get("title", "")
-                if any(k in title.lower() for k in ["mlb", "lockout", "cba", "baseball"]):
-                    ticker = ev.get("event_ticker", "")
-                    m_resp = requests.get(
-                        "https://api.elections.kalshi.com/trade-api/v2/markets",
-                        params={"event_ticker": ticker},
-                        headers=headers,
-                        timeout=6
-                    )
-                    if m_resp.status_code == 200:
-                        for mk in m_resp.json().get("markets", []):
-                            yes_bid = mk.get("yes_bid", mk.get("last_price", 0))
-                            live_contracts.append({
-                                "Platform": "Kalshi",
-                                "Contract": mk.get("title", title),
-                                "Implied Probability (%)": float(yes_bid),
-                                "Volume ($)": f"{int(mk.get('volume', 0)):,} contracts"
+                                "Volume": f"${float(m.get('volume', 0)):,.0f}",
+                                "Ticker": m.get("slug", ""),
                             })
     except Exception:
         pass
@@ -330,52 +410,19 @@ st.divider()
 st.header("3️⃣ Prediction Markets: Lockout Length & 2027 Season Odds")
 st.caption(f"Synced hourly from Polymarket & Kalshi public endpoints • Last Market Check: **{market_timestamp}**")
 
-pm_c1, pm_c2 = st.columns([1.25, 1])
+kalshi_contracts = [c for c in live_markets if c.get("Platform") == "Kalshi"]
+season_start_contracts = [
+    c for c in kalshi_contracts
+    if any(term in c.get("Contract", "").lower() for term in ("opening day", "start", "season", "games"))
+]
 
-with pm_c1:
-    st.subheader("📊 Implied Probabilities by Lockout Milestone")
-    chart_spec = {
-        "height": 300,
-        "data": {"values": baseline_markets.to_dict(orient="records")},
-        "mark": {"type": "bar", "color": "#2563eb", "cornerRadiusEnd": 4},
-        "encoding": {
-            "y": {
-                "field": "Milestone / Duration Bracket",
-                "type": "nominal",
-                "sort": None,
-                "title": None,
-                "axis": {"labelLimit": 320}
-            },
-            "x": {
-                "field": "Implied Odds (%)",
-                "type": "quantitative",
-                "scale": {"domain": [0, 100]},
-                "title": "Implied Market Probability (%)"
-            },
-            "tooltip": [
-                {"field": "Milestone / Duration Bracket", "type": "nominal"},
-                {"field": "Implied Odds (%)", "type": "quantitative"},
-                {"field": "Market Sentiment", "type": "nominal"}
-            ]
-        }
-    }
-    st.vega_lite_chart(chart_spec, use_container_width=True)
-
-with pm_c2:
-    st.subheader("💹 Live Exchange Feed & Market Context")
-    if live_markets:
-        st.dataframe(pd.DataFrame(live_markets), hide_index=True, use_container_width=True)
-    else:
-        st.info(
-            "**Market Context:** Prior to the Dec 2 lockout, Kalshi's *'New CBA agreement before Dec 2, 2026'* contract closed at **0% (No)** "
-            "as midnight passed without a deal. Traders are now pricing 2027 duration & March 24 Opening Day brackets across Polymarket and Kalshi."
-        )
-        st.dataframe(
-            baseline_markets[["Milestone / Duration Bracket", "Implied Odds (%)"]],
-            hide_index=True,
-            use_container_width=True
-        )
-
+if season_start_contracts:
+    st.markdown("**🎯 Live Kalshi 2027 Season Start & Schedule Contracts**")
+    st.dataframe(
+        pd.DataFrame(season_start_contracts)[["Contract", "Implied Probability (%)", "Volume"]],
+        hide_index=True,
+        use_container_width=True,
+    )
 # ==============================================================================
 # SECTION 4: LIVE HOURLY NEWS WIRE
 # ==============================================================================
