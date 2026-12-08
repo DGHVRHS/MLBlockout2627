@@ -278,7 +278,7 @@ def get_opening_day_banner_odds(live_contracts: list, fallback_df: pd.DataFrame)
     ]
     if kalshi_start_matches:
         top_prob = kalshi_start_matches[0]["Implied Probability (%)"]
-        return f"{top_prob:.0f}% Kalshi On-Time Odds", "Hourly Kalshi market feed"
+        return f"{top_prob:.0f}% Kalshi On-Time Odds"
 
     on_time_row = fallback_df[
         fallback_df["Milestone / Duration Bracket"].str.contains("Opening Day", case=False, na=False)
